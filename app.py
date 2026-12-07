@@ -153,7 +153,7 @@ with t1:
         st.html("""<div class="hint"><ul style="padding-left:1.1rem;margin:0;line-height:1.8">
 <li>aktywni pracownicy lokalizacji w dniu szkolenia, z numerem z kadr,</li>
 <li>kratka na podpis przy każdym nazwisku,</li>
-<li>4 puste wiersze dla osób spoza listy,</li>
+<li>3 puste wiersze dla osób spoza listy,</li>
 <li>kod QR szkolenia i 4 znaczniki w rogach, dzięki którym krzywe zdjęcie z telefonu da się wyprostować.</li>
 </ul><p style="margin:.8rem 0 0">Raz wydrukowanej listy nie da się wygenerować ponownie pod tym samym kodem:
 podpisy są przypisane do wierszy.</p></div>""")

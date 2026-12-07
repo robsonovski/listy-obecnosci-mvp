@@ -14,7 +14,7 @@ Prototyp na **danych testowych**. Problem: papierowe listy obecności, ręczne p
 
 ## Uruchomienie (Linux)
 ```bash
-python3 -m venv .venv && .venv/bin/pip install opencv-python-headless streamlit reportlab qrcode pillow numpy pandas
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 sudo apt install tesseract-ocr tesseract-ocr-pol poppler-utils   # OCR podpowiedzi + symulator skanu
 .venv/bin/python test_listy.py        # samokontrola
 .venv/bin/streamlit run app.py        # panel w przeglądarce
