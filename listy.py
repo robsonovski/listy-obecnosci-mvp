@@ -217,7 +217,7 @@ def waliduj(szk, wiersze):
     for w in wiersze:
         kto = f'Wiersz {w["wiersz"]} ({w.get("osoba") or "bez nazwiska"})'
         if w.get("decyzja") not in ("obecny", "nieobecny"):  # pusta komórka też = brak decyzji
-            bledy.append(f"{kto}: nie wiadomo, czy był obecny (podpis: {w.get('podpis')}). Sprawdź skan i wybierz.")
+            bledy.append(f"{kto}: nie wiadomo, czy ta osoba była na szkoleniu (podpis: {w.get('podpis')}). Sprawdź skan i wybierz.")
             continue
         if w["decyzja"] != "obecny":
             continue
@@ -227,7 +227,7 @@ def waliduj(szk, wiersze):
         if wydruk and pid != wydruk:
             bledy.append(f"{kto}: numer zmieniony z wydrukowanego {wydruk} na „{pid}”. Na wydruku numer jest stały.")
         elif w.get("podpis") not in ("tak", "niepewny", "potwierdzony"):
-            bledy.append(f"{kto}: oznaczony jako obecny, ale bez podpisu. Potwierdź z prowadzącym "
+            bledy.append(f"{kto}: obecność zaznaczona, ale bez podpisu. Potwierdź z prowadzącym "
                          "i zmień podpis na „potwierdzony”.")
         elif not p:
             bledy.append(f"{kto}: numer pracownika „{pid}” nie istnieje w kadrach.")
