@@ -1,0 +1,7 @@
+.venv/
+__pycache__/
+wyniki/
+graphify-out/
+dane/zaimportowane.csv
+.git/
+*.jpg

@@ -35,3 +35,9 @@ Ten sam przepływ: skan na SharePoint/OneDrive → Power Automate → AI Builder
 - Jedna strona na szkolenie (maks. 18 osób + 4 puste wiersze).
 - Progi tuszu skalibrowane na symulowanych podpisach; prawdziwe, krótkie parafki trzeba sprawdzić na kilku realnych skanach.
 - OCR pisma odręcznego jest słaby, dlatego tylko podpowiada.
+
+## Docker
+```bash
+docker build -t listy-panel . && docker run -p 127.0.0.1:8501:8501 listy-panel
+```
+Kontener nasłuchuje na wszystkich interfejsach w swojej sieci. Na zewnątrz wystawiaj go tylko przez reverse proxy z hasłem (np. Caddy `basic_auth`).

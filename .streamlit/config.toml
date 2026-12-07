@@ -1,2 +1,17 @@
 [server]
 address = "localhost"  # dane osobowe: tylko ten komputer, bez sieci lokalnej
+maxUploadSize = 15  # MB, zdjęcie z telefonu to 2–8 MB
+
+[browser]
+gatherUsageStats = false
+
+[theme]
+base = "light"
+primaryColor = "#1D4ED8"   # niebieski, kontrast z białym tekstem 6,7:1 (WCAG AA)
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F1F5F9"
+textColor = "#0F172A"
+
+[client]
+toolbarMode = "viewer"   # bez menu „Deploy” i opcji dla programisty
+

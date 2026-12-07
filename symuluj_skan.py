@@ -11,6 +11,8 @@ from listy import KOL, ROW_H, SZKOLENIA, wiersz_y
 DPI = 150
 PX = DPI / 72
 REKA = "/usr/share/fonts/truetype/msttcorefonts/comic.ttf"  # udaje pismo drukowane ręką
+if not Path(REKA).exists():  # np. w kontenerze bez czcionek Microsoftu
+    REKA = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Oblique.ttf"
 
 
 def podpis(d, i, rng):
