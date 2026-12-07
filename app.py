@@ -3,6 +3,7 @@ import datetime as dt
 from html import escape
 
 import io
+import threading
 
 import cv2
 import numpy as np
@@ -89,6 +90,12 @@ def dekoduj(dane):
         return None
 
 
+@st.cache_resource
+def kolejka():
+    # jeden ciężki obraz naraz na cały serwer: 3 zdjęcia HEIC + 3 przykłady równocześnie przekroczyły 1 GB (OOM kill)
+    return threading.Lock()
+
+
 def wczytaj(img, zrodlo):
     try:
         if img is None:
@@ -109,9 +116,10 @@ def ustaw(rows, i, decyzja):
 def demo():
     # shortcut: każde demo tworzy nową listę w dane/szkolenia (~50 KB), sprzątać ręcznie przy długim działaniu
     kod = f"DEMO-{dt.datetime.now():%Y%m%d-%H%M%S-%f}"  # panel publiczny: dwie osoby w tej samej sekundzie
-    listy.generuj_liste(kod, "Szkolenie okresowe BHP", str(dt.date.today()), "Jan Testowy", "Zakład Produkcyjny 1")
-    wczytaj(symuluj(kod, podpisani=[0, 1, 2, 4, 5, 7, 8, 9, 11], kropki=[3],
-                    dopisani=[(18, "Marta Zielińska", "1006")]), kod)
+    with st.spinner("Przygotowuję przykład…"), kolejka():
+        listy.generuj_liste(kod, "Szkolenie okresowe BHP", str(dt.date.today()), "Jan Testowy", "Zakład Produkcyjny 1")
+        wczytaj(symuluj(kod, podpisani=[0, 1, 2, 4, 5, 7, 8, 9, 11], kropki=[3],
+                        dopisani=[(18, "Marta Zielińska", "1006")]), kod)
 
 
 kadry = listy.pracownicy()
@@ -144,8 +152,9 @@ with t1:
                 st.error(str(e))
         kod_demo = st.session_state.get("ostatni_kod")
         if kod_demo and st.button("Zrób przykładowe „zdjęcie” tej listy", icon=":material/photo_camera:"):
-            img = symuluj(kod_demo, podpisani=[0, 1, 2, 4, 5, 7, 8, 9, 11], kropki=[3],
-                          dopisani=[(18, "Marta Zielińska", "1006")])
+            with kolejka():
+                img = symuluj(kod_demo, podpisani=[0, 1, 2, 4, 5, 7, 8, 9, 11], kropki=[3],
+                              dopisani=[(18, "Marta Zielińska", "1006")])
             st.download_button("Pobierz zdjęcie testowe", cv2.imencode(".jpg", img)[1].tobytes(),
                                f"skan_{kod_demo}.jpg", "image/jpeg", icon=":material/download:")
     with prawa.container(border=True, key="karta_info"):
@@ -164,7 +173,8 @@ with t2:
                             help="Cała kartka, 4 czarne kwadraty w rogach muszą być widoczne.")
     st.caption("Prototyp na danych testowych: nie wgrywaj zdjęć prawdziwych list z nazwiskami.")
     if plik and st.session_state.get("zrodlo") != plik.file_id:
-        wczytaj(dekoduj(plik.getvalue()), plik.file_id)
+        with st.spinner("Odczytuję skan i podpisy…"), kolejka():
+            wczytaj(dekoduj(plik.getvalue()), plik.file_id)
 
     if not st.session_state.get("wynik"):
         a, b = st.columns(2, gap="large")
