@@ -1,5 +1,5 @@
 """Listy obecności ze szkoleń: wydruk listy -> skan -> podpisy -> walidacja -> plik importu."""
-import csv, json, re, subprocess, tempfile, difflib
+import csv, json, re, subprocess, tempfile, difflib, unicodedata
 from datetime import date, datetime
 from pathlib import Path
 
@@ -169,6 +169,16 @@ def ocr(wycinek, cyfry=False):
             return ""
 
 
+def _proste(t):
+    return unicodedata.normalize("NFKD", t.lower()).encode("ascii", "ignore").decode()  # „SOWĄ” == „sowa”
+
+
+def pasuje_nazwisko(nazwisko, tekst):
+    """Czy nazwisko z kadr jest (z tolerancją na OCR) w tekście z kartki."""
+    n = _proste(nazwisko)
+    return any(difflib.SequenceMatcher(None, n, s).ratio() >= 0.75 for s in _proste(tekst).split())
+
+
 def sugestie(tekst, osoby, n=3):
     # kartka prosi o drukowane litery, kadry mają „Jan Kowalski”: porównujemy bez wielkości liter.
     # 0,6: prawdziwe trafienia z OCR mają 0,95-1,0, przypadkowe imiona 0,4-0,5 (zmierzone na danych testowych)
@@ -221,8 +231,8 @@ def waliduj(szk, wiersze):
     """Zwraca (do_importu, bledy). Import tylko gdy bledy == []."""
     osoby, bledy, do_importu, widziane, juz_wiersze = pracownicy(), [], [], {}, []  # widziane: numer -> wiersz
     if date.fromisoformat(szk["data"]) > date.today():
-        bledy.append(f"Szkolenie ma datę {szk['data']}, czyli jeszcze się nie odbyło. "
-                     "Obecność można zaimportować dopiero po szkoleniu.")
+        bledy.append(f"Szkolenie ma datę {date.fromisoformat(szk['data']):%d.%m.%Y}, czyli jeszcze się nie odbyło. "
+                     "Plik importu zapiszesz od tego dnia: kadry nie przyjmują obecności na szkoleniu z przyszłości.")
     juz = zaimportowane()
     for w in wiersze:
         kto = f'Wiersz {w["wiersz"]} ({w.get("osoba") or "bez nazwiska"})'
@@ -239,8 +249,14 @@ def waliduj(szk, wiersze):
         elif w.get("podpis") not in ("tak", "niepewny", "potwierdzony"):
             bledy.append(f"{kto}: obecność zaznaczona, ale bez podpisu. Potwierdź z prowadzącym "
                          "i zmień podpis na „potwierdzony”.")
+        elif not pid:
+            bledy.append(f"{kto}: brak numeru pracownika. Wpisz go w tabeli „Wszystkie wiersze”, kolumna „nr prac.”.")
         elif not p:
             bledy.append(f"{kto}: numer pracownika „{pid}” nie istnieje w kadrach.")
+        elif w.get("typ") == "dopisany ręcznie" and not pasuje_nazwisko(p["nazwisko"], w.get("osoba") or ""):
+            # numer przepisany z kartki może być cudzy: bez tej kontroli szkolenie zaliczyłby ktoś inny
+            bledy.append(f"{kto}: numer {pid} to w kadrach {p['imie']} {p['nazwisko']} ({p['zaklad']}), "
+                         "a nazwisko z kartki jest inne. Popraw numer albo wpisz w kolumnie „osoba” nazwisko z kadr.")
         elif not aktywny(p, szk["data"]):
             bledy.append(f"{kto}: {p['imie']} {p['nazwisko']} nie ma aktywnego zatrudnienia w dniu szkolenia {szk['data']}.")
         elif pid in widziane:

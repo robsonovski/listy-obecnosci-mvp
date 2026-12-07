@@ -135,7 +135,8 @@ with t1:
         with st.form("lista", border=False):
             nazwa = st.text_input("Szkolenie", "Szkolenie okresowe BHP")
             a, b = st.columns(2)
-            dzien = a.date_input("Data", dt.date.today(), format="DD.MM.YYYY")
+            dzien = a.date_input("Data", dt.date.today(), format="DD.MM.YYYY",
+                                 help="Wydruk działa z każdą datą, ale plik importu zapiszesz dopiero od dnia szkolenia.")
             prow = b.text_input("Prowadzący", "Jan Testowy")
             zaklad = st.selectbox("Lokalizacja", zaklady)
             kod = st.text_input("Kod szkolenia", f"BHP-{dt.datetime.now():%Y%m%d-%H%M%S}",
@@ -145,6 +146,9 @@ with t1:
             try:
                 pdf = listy.generuj_liste(kod, nazwa, str(dzien), prow, zaklad)
                 st.success(f"Lista gotowa: {pdf.name}")
+                if dzien > dt.date.today():
+                    st.info(f"Szkolenie jest {dzien:%d.%m.%Y}. Listę możesz wydrukować i zeskanować już teraz, "
+                            "ale plik importu zapiszesz dopiero od tego dnia.", icon=":material/event:")
                 st.download_button("Pobierz PDF do druku", pdf.read_bytes(), pdf.name, "application/pdf",
                                    type="primary", icon=":material/download:")
                 st.session_state["ostatni_kod"] = kod
@@ -272,7 +276,8 @@ z numerem, który już jest na liście. Oznacz ją jako obecną i zobacz, co zro
                                         zrodlo=None, zapisany=None)
                 st.rerun()
         elif bledy:
-            stan.error(f"Do poprawy przed importem ({len(bledy)}):\n\n" + "\n".join(f"- {b}" for b in bledy),
+            stan.error(f"Do poprawy przed importem ({len(bledy)}):\n\n" + "\n".join(f"- {b}" for b in bledy)
+                       + "\n\nPrzycisk „Zapisz plik importu” pojawi się, gdy ta lista będzie pusta.",
                        icon=":material/error:")
         else:
             stan.success(f"Gotowe do importu: {len(do_importu)} osób.", icon=":material/task_alt:")
