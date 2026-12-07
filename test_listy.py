@@ -85,6 +85,16 @@ with tempfile.TemporaryDirectory() as t:
     except ValueError as e:
         assert "RRRR-MM-DD" in str(e)
 
+# 3c. Skan listy, której panel nie zna (np. dane usunięte przy przebudowie) -> czytelny komunikat, nie ścieżka pliku.
+obcy = symuluj(KOD, [0])
+(listy.SZKOLENIA / f"{KOD}.json").rename(listy.SZKOLENIA / f"{KOD}.bak")
+try:
+    listy.przetworz(obcy); raise AssertionError("brak błędu")
+except ValueError as e:
+    assert "nie zna listy" in str(e), e
+finally:
+    (listy.SZKOLENIA / f"{KOD}.bak").rename(listy.SZKOLENIA / f"{KOD}.json")
+
 # 4. Zdjęcie bez całej kartki -> czytelny komunikat.
 try:
     listy.przetworz(np.full((800, 600, 3), 200, np.uint8)); raise AssertionError("brak błędu")

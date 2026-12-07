@@ -14,7 +14,7 @@ from reportlab.pdfgen import canvas
 
 KAT = Path(__file__).parent
 DANE, SZKOLENIA, WYNIKI = KAT / "dane", KAT / "dane" / "szkolenia", KAT / "wyniki"
-REJESTR = DANE / "zaimportowane.csv"  # co już poszło do importu (ochrona przed duplikatami)
+REJESTR = WYNIKI / "zaimportowane.csv"  # co już poszło do importu (ochrona przed duplikatami); obok plików importu
 
 # Układ strony A4 w punktach, początek w lewym górnym rogu (y w dół).
 W, H = 595.28, 841.89
@@ -172,7 +172,11 @@ def sugestie(tekst, osoby, n=3):
 def przetworz(obraz_bgr):
     """Zwraca (szkolenie, wiersze, wyprostowana_strona). Wiersz: dict z podpisem i propozycją decyzji."""
     strona = wyprostuj(obraz_bgr)
-    szk = json.loads((SZKOLENIA / f"{czytaj_kod(strona)}.json").read_text(encoding="utf-8"))
+    kod = czytaj_kod(strona)
+    if not (SZKOLENIA / f"{kod}.json").exists():
+        raise ValueError(f"panel nie zna listy {kod}. Skan pasuje tylko do list wydrukowanych z tego samego panelu; "
+                         "jeśli lista stąd pochodzi, jej dane zostały usunięte.")
+    szk = json.loads((SZKOLENIA / f"{kod}.json").read_text(encoding="utf-8"))
     osoby = pracownicy()
     szary = cv2.medianBlur(cv2.cvtColor(strona, cv2.COLOR_BGR2GRAY), 3)
     binarna = cv2.adaptiveThreshold(szary, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C, cv2.THRESH_BINARY_INV, 31, 15)

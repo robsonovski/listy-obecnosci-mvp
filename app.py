@@ -2,10 +2,14 @@
 import datetime as dt
 from html import escape
 
+import io
+
 import cv2
 import numpy as np
 import pandas as pd
+import pillow_heif
 import streamlit as st
+from PIL import Image
 
 import listy
 from symuluj_skan import symuluj
@@ -65,10 +69,23 @@ def kpi(etykieta, wartosc, kolor):
     return f'<div class="kpi" style="--c:{kolor}"><div class="l">{etykieta}</div><div class="v">{wartosc}</div></div>'
 
 
+pillow_heif.register_heif_opener()  # zdjęcia HEIC z iPhone'ów i części Androidów
+MAKS_PIKSELI = 60_000_000  # jak OPENCV_IO_MAX_IMAGE_PIXELS w Dockerfile
+
+
 def dekoduj(dane):
     try:
-        return cv2.imdecode(np.frombuffer(dane, np.uint8), cv2.IMREAD_COLOR)
+        img = cv2.imdecode(np.frombuffer(dane, np.uint8), cv2.IMREAD_COLOR)
     except cv2.error:  # ponad limit OPENCV_IO_MAX_IMAGE_PIXELS (Dockerfile) albo uszkodzony plik
+        return None
+    if img is not None:
+        return img
+    try:  # OpenCV nie czyta HEIC
+        im = Image.open(io.BytesIO(dane))
+        if im.width * im.height > MAKS_PIKSELI:
+            return None
+        return cv2.cvtColor(np.array(im.convert("RGB")), cv2.COLOR_RGB2BGR)
+    except Exception:  # dowolny nieobrazek lub uszkodzony plik = komunikat dla użytkownika, nie wyjątek
         return None
 
 
@@ -141,7 +158,7 @@ with t1:
 podpisy są przypisane do wierszy.</p></div>""")
 
 with t2:
-    plik = st.file_uploader("Zdjęcie lub skan listy", type=["jpg", "jpeg", "png"],
+    plik = st.file_uploader("Zdjęcie lub skan listy", type=["jpg", "jpeg", "png", "heic", "heif"],
                             key=f'skan_{st.session_state.get("nr_listy", 0)}',
                             help="Cała kartka, 4 czarne kwadraty w rogach muszą być widoczne.")
     st.caption("Prototyp na danych testowych: nie wgrywaj zdjęć prawdziwych list z nazwiskami.")
