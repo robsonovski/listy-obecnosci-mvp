@@ -69,7 +69,7 @@ def symuluj(kod, podpisani, kropki=(), dopisani=(), seed=1):
 
 
 if __name__ == "__main__":
-    kod = sys.argv[1] if len(sys.argv) > 1 else "BHP-2026-12-10"
+    kod = sys.argv[1] if len(sys.argv) > 1 else "BHP-PRZYKLAD"
     out = Path(f"skan_{kod}.jpg")
     cv2.imwrite(str(out), symuluj(kod, podpisani=[0, 1, 2, 4, 5, 7, 8, 9, 11], kropki=[3],
                                   dopisani=[(18, "Marta Zielińska", "1006")]))

@@ -2,4 +2,7 @@
 __pycache__/
 wyniki/
 dane/zaimportowane.csv
+# listy z panelu (prawdziwe wydruki) nie trafiają do repo, tylko przykład
+dane/szkolenia/*
+!dane/szkolenia/BHP-PRZYKLAD.*
 graphify-out/
