@@ -10,7 +10,7 @@ from symuluj_skan import symuluj
 KOD = "TEST-2026-12-10"
 for f in listy.SZKOLENIA.glob(f"{KOD}.*"):  # pozostałość po przerwanym teście
     f.unlink()
-listy.generuj_liste(KOD, "Test", "2026-12-10", "Prowadzący Testowy", "Zakład Produkcyjny 1")
+listy.generuj_liste(KOD, "Test", "2026-12-01", "Prowadzący Testowy", "Zakład Produkcyjny 1")  # data przeszła
 
 # 1. Podpisy: 5 losowych „zdjęć”, zawsze dokładnie te same wiersze co narysowane.
 for seed in range(5):
@@ -48,7 +48,13 @@ with tempfile.TemporaryDirectory() as t:
     imp, b = listy.waliduj(szk, [r("1001"), r("1002", decyzja="nieobecny", podpis="nie")])
     assert b == [] and [x["id_pracownika"] for x in imp] == ["1001"]
     listy.WYNIKI = Path(t)
-    a = listy.zapisz_import(szk, imp)
+    _, b = listy.waliduj({**szk, "data": "2099-01-01"}, [r("1001")]); assert "jeszcze się nie odbyło" in b[0]
+    wiersze = [r("1001"), r("1002", decyzja="nieobecny", podpis="nie", wiersz=2), {**r("=HYPERLINK(1)", wiersz=3), "decyzja": "nieobecny"}]
+    a = listy.zapisz_import(szk, imp, wiersze=wiersze)
+    prot = listy.protokol(a).read_text(encoding="utf-8-sig").splitlines()
+    assert len(prot) == 4 and ";nieobecny;" in prot[2], prot  # nieobecni są w protokole
+    assert ";'=HYPERLINK(1);" in prot[3], prot[3]  # bez formuł z ręcznie wpisanych komórek
+    assert "1002" not in a.read_text(encoding="utf-8-sig")  # ale nie w imporcie
     _, b = listy.waliduj(szk, [r("1001")]); assert "już zaimportowany" in b[0]
     try:
         listy.zapisz_import(szk, imp); raise AssertionError("podwójny import przeszedł")

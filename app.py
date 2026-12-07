@@ -109,7 +109,7 @@ def ustaw(rows, i, decyzja):
 def demo():
     # shortcut: każde demo tworzy nową listę w dane/szkolenia (~50 KB), sprzątać ręcznie przy długim działaniu
     kod = f"DEMO-{dt.datetime.now():%Y%m%d-%H%M%S-%f}"  # panel publiczny: dwie osoby w tej samej sekundzie
-    listy.generuj_liste(kod, "Szkolenie okresowe BHP", "2026-12-10", "Jan Testowy", "Zakład Produkcyjny 1")
+    listy.generuj_liste(kod, "Szkolenie okresowe BHP", str(dt.date.today()), "Jan Testowy", "Zakład Produkcyjny 1")
     wczytaj(symuluj(kod, podpisani=[0, 1, 2, 4, 5, 7, 8, 9, 11], kropki=[3],
                     dopisani=[(18, "Marta Zielińska", "1006")]), kod)
 
@@ -126,7 +126,7 @@ with t1:
         with st.form("lista", border=False):
             nazwa = st.text_input("Szkolenie", "Szkolenie okresowe BHP")
             a, b = st.columns(2)
-            dzien = a.date_input("Data", dt.date(2026, 12, 10), format="DD.MM.YYYY")
+            dzien = a.date_input("Data", dt.date.today(), format="DD.MM.YYYY")
             prow = b.text_input("Prowadzący", "Jan Testowy")
             zaklad = st.selectbox("Lokalizacja", zaklady)
             kod = st.text_input("Kod szkolenia", f"BHP-{dt.datetime.now():%Y%m%d-%H%M%S}",
@@ -240,11 +240,18 @@ z numerem, który już jest na liście. Oznacz ją jako obecną i zobacz, co zro
                   + kpi("Do decyzji", sum(d not in ("obecny", "nieobecny") for d in decyzje), "#D97706")
                   + kpi("Do poprawy", "–" if zapisany else len(bledy), "#DC2626") + "</div>")
         if zapisany:
-            stan.success(f"Zapisano {zapisany.name}. Ta lista jest już w rejestrze importów.", icon=":material/check_circle:")
-            k1, k2 = stan.columns(2)
-            k1.download_button("Pobierz CSV do importu", zapisany.read_bytes(), zapisany.name, "text/csv",
+            prot = listy.protokol(zapisany)
+            stan.success(f"Zapisano. Import: {decyzje.count('obecny')} obecnych (tylko oni zaliczają szkolenie). "
+                         f"Protokół: wszystkie wiersze, także {decyzje.count('nieobecny')} nieobecnych do zapisania "
+                         "na kolejny termin, ze sposobem potwierdzenia obecności i nazwą skanu.",
+                         icon=":material/check_circle:")
+            k1, k2, k3 = stan.columns(3)
+            k1.download_button("CSV do importu", zapisany.read_bytes(), zapisany.name, "text/csv",
                                type="primary", icon=":material/download:", width="stretch")
-            if k2.button("Wgraj kolejną listę", icon=":material/upload:", width="stretch"):
+            if prot.exists():
+                k2.download_button("Protokół", prot.read_bytes(), prot.name, "text/csv",
+                                   icon=":material/fact_check:", width="stretch")
+            if k3.button("Wgraj kolejną listę", icon=":material/upload:", width="stretch"):
                 st.session_state.update(nr_listy=st.session_state.get("nr_listy", 0) + 1, wynik=None,
                                         zrodlo=None, zapisany=None)
                 st.rerun()
@@ -255,7 +262,7 @@ z numerem, który już jest na liście. Oznacz ją jako obecną i zobacz, co zro
             stan.success(f"Gotowe do importu: {len(do_importu)} osób.", icon=":material/task_alt:")
             if stan.button("Zapisz plik importu", type="primary", icon=":material/save:", width="stretch"):
                 try:
-                    st.session_state["zapisany"] = listy.zapisz_import(szk, do_importu, strona)
+                    st.session_state["zapisany"] = listy.zapisz_import(szk, do_importu, strona, rows)
                     st.rerun()
                 except ValueError as e:
                     stan.error(str(e))

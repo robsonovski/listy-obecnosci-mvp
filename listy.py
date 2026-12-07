@@ -208,6 +208,9 @@ def przetworz(obraz_bgr):
 def waliduj(szk, wiersze):
     """Zwraca (do_importu, bledy). Import tylko gdy bledy == []."""
     osoby, bledy, do_importu, widziane = pracownicy(), [], [], {}  # numer -> wiersz
+    if date.fromisoformat(szk["data"]) > date.today():
+        bledy.append(f"Szkolenie ma datę {szk['data']}, czyli jeszcze się nie odbyło. "
+                     "Obecność można zaimportować dopiero po szkoleniu.")
     juz = zaimportowane()
     for w in wiersze:
         kto = f'Wiersz {w["wiersz"]} ({w.get("osoba") or "bez nazwiska"})'
@@ -241,6 +244,10 @@ def waliduj(szk, wiersze):
     return do_importu, bledy
 
 
+def protokol(plik_importu):
+    return plik_importu.with_name(plik_importu.name.replace("import_", "protokol_", 1))
+
+
 def zaimportowane():
     if not REJESTR.exists():
         return set()
@@ -248,8 +255,15 @@ def zaimportowane():
         return {(r["kod_szkolenia"], r["id_pracownika"]) for r in csv.DictReader(f, delimiter=";")}
 
 
-def zapisz_import(szk, do_importu, strona=None):
-    """Plik importu (CSV ; UTF-8 z BOM dla Excela) + archiwum skanu + wpis do rejestru."""
+def _komorka(v):  # tekst wpisany ręcznie w panelu nie może stać się formułą w Excelu
+    return "'" + v if isinstance(v, str) and v[:1] in ("=", "+", "-", "@") else v
+
+
+def zapisz_import(szk, do_importu, strona=None, wiersze=()):
+    """Plik importu (tylko obecni) + protokół (wszystkie wiersze) + archiwum skanu + wpis do rejestru.
+
+    Import ma tylko obecnych: wiersz w nim = „odbył szkolenie”. Nieobecni i sposób potwierdzenia
+    obecności idą do protokołu, żeby import nie zaliczył szkolenia komuś, kogo nie było."""
     # shortcut: kolumny zgadnięte, układ pliku importu do uzgodnienia z kadrami / formatem enova365
     # shortcut: rejestr w CSV bez blokady, przy kilku równoczesnych użytkownikach -> baza z kluczem unikalnym
     juz = zaimportowane() & {(szk["kod"], r["id_pracownika"]) for r in do_importu}
@@ -262,8 +276,15 @@ def zapisz_import(szk, do_importu, strona=None):
     plik = kat / f'import_{szk["kod"]}_{znacznik}.csv'
     with open(plik, "x", newline="", encoding="utf-8-sig") as f:
         w = csv.DictWriter(f, pola, delimiter=";"); w.writeheader(); w.writerows(do_importu)
-    if strona is not None:
-        cv2.imwrite(str(kat / f"skan_{znacznik}.jpg"), strona)
+    skan = f"skan_{znacznik}.jpg" if strona is not None else ""
+    if skan:
+        cv2.imwrite(str(kat / skan), strona)
+    if wiersze:
+        kol = ["wiersz", "typ", "osoba", "id", "podpis", "decyzja", "tusz_%"]
+        with open(protokol(plik), "x", newline="", encoding="utf-8-sig") as f:
+            w = csv.writer(f, delimiter=";")
+            w.writerow(["kod_szkolenia", "data_szkolenia", *kol, "plik_skanu"])
+            w.writerows([[szk["kod"], szk["data"], *(_komorka(r.get(k, "")) for k in kol), skan] for r in wiersze])
     nowy = not REJESTR.exists()
     with open(REJESTR, "a", newline="", encoding="utf-8") as f:
         w = csv.writer(f, delimiter=";")

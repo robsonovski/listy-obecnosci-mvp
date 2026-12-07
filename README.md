@@ -10,7 +10,7 @@ Prototyp na **danych testowych**. Problem: papierowe listy obecności, ręczne p
 3. **Podpisy**: udział tuszu w kratce daje `tak` / `nie` / `niepewny`.
 4. **Dopisani ręcznie**: OCR (tesseract) daje tylko podpowiedź, numer wpisuje człowiek.
 5. **Walidacja przed importem**: czy numer istnieje, czy osoba była zatrudniona w dniu szkolenia, duplikaty na liście, czy już zaimportowano, „obecny bez podpisu”.
-6. **Wynik**: CSV do importu + archiwum skanu + rejestr importów (ochrona przed podwójnym importem).
+6. **Wynik**: CSV do importu (**tylko obecni**: wiersz = „odbył szkolenie”) + **protokół** (wszystkie wiersze: nieobecni do zapisania na kolejny termin, jak potwierdzono obecność, nazwa skanu) + archiwum skanu + rejestr importów (ochrona przed podwójnym importem). Nie da się zaimportować szkolenia z datą z przyszłości.
 
 ## Uruchomienie (Linux)
 ```bash
