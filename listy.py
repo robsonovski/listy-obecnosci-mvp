@@ -200,13 +200,16 @@ def przetworz(obraz_bgr):
             p = osoby.get(pid)
             w.update(typ="z wydruku", id=pid, osoba=f'{p["imie"]} {p["nazwisko"]}' if p else "(brak w kadrach)")
         else:
-            if tusz(binarna, i, "nazwisko") < PROG_BRAK and podpis == "nie":
+            ma_nazwisko = tusz(binarna, i, "nazwisko") >= PROG_BRAK
+            if not ma_nazwisko and podpis == "nie":
                 continue  # pusty wiersz
-            nazwa = ocr(_kratka(binarna, i, "nazwisko"))
-            nr = ocr(_kratka(binarna, i, "id"), cyfry=True)
+            # OCR tylko na polach z tuszem: na pustym polu tesseract zgaduje szum („pPoppp[Ź[]”)
+            nazwa = ocr(_kratka(binarna, i, "nazwisko")) if ma_nazwisko else ""
+            nr = ocr(_kratka(binarna, i, "id"), cyfry=True) if tusz(binarna, i, "id") >= PROG_BRAK else ""
             prop = sugestie(nazwa, osoby)
-            w.update(typ="dopisany ręcznie", id=nr if nr in osoby else "", osoba=nazwa,
-                     uwagi="OCR: " + (", ".join(prop) if prop else "brak podpowiedzi") + " (sprawdź!)")
+            uwagi = ("OCR: " + (", ".join(prop) if prop else "brak podpowiedzi") + " (sprawdź!)" if nazwa
+                     else "sam podpis, bez nazwiska i numeru: zapytaj prowadzącego, kto to był")
+            w.update(typ="dopisany ręcznie", id=nr if nr in osoby else "", osoba=nazwa, uwagi=uwagi)
         # Decyzję o obecności podejmuje system tylko przy jednoznacznym podpisie z wydruku.
         w["decyzja"] = {"tak": "obecny", "nie": "nieobecny"}.get(podpis, "?") if w["typ"] == "z wydruku" else "?"
         wiersze.append(w)

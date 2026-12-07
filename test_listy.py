@@ -30,6 +30,11 @@ szk, w, _ = listy.przetworz(symuluj(KOD, [0], dopisani=[(18, "Jan Obcy", "1025")
 dop = [r for r in w if r["typ"] == "dopisany ręcznie"]
 assert len(dop) == 1 and dop[0]["decyzja"] == "?", dop
 
+# 2b. Sam podpis w pustym wierszu: do decyzji człowieka, bez śmieci z OCR w miejscu nazwiska.
+_, w, _ = listy.przetworz(symuluj(KOD, [0, 19]))
+sam = [r for r in w if r["wiersz"] == 20]
+assert len(sam) == 1 and sam[0]["osoba"] == "" and sam[0]["decyzja"] == "?" and "sam podpis" in sam[0]["uwagi"], sam
+
 # 3. Walidacja: niezdecydowane, nieznany nr, zwolniony, duplikat, bez podpisu, już zaimportowany.
 def r(nr, decyzja="obecny", podpis="tak", wiersz=1, typ="dopisany ręcznie"):
     return {"wiersz": wiersz, "osoba": nr, "id": nr, "decyzja": decyzja, "podpis": podpis, "typ": typ}
