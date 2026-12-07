@@ -90,6 +90,33 @@ def dekoduj(dane):
         return None
 
 
+INSTRUKCJA = """
+**Krok po kroku**
+1. Kliknij **„Wypróbuj na przykładowym zdjęciu”** albo wgraj zdjęcie całej listy wydrukowanej w zakładce
+   „1 · Wydruk listy”. Na zdjęciu muszą być widoczne 4 czarne kwadraty w rogach kartki.
+2. Podpisy przy nazwiskach z wydruku panel odczytuje sam. Osoby **dopisane ręcznie** zawsze trafiają do sekcji
+   „Do sprawdzenia przez człowieka”: porównaj wycinek z kartki i kliknij **„Obecny”** albo **„Nieobecny”**.
+3. Przy osobie dopisanej i obecnej wpisz numer pracownika w tabeli „Wszystkie wiersze”, w kolumnie **„nr prac.”**.
+   Nazwisko w kolumnie „osoba” musi pasować do osoby o tym numerze w kadrach.
+4. Gdy nie ma błędów, pojawi się przycisk **„Zapisz plik importu”**. Po zapisie pobierzesz dwa pliki:
+   **CSV do importu** (tylko obecni) i **protokół** (wszystkie wiersze, także nieobecni).
+
+**Zapisu nie będzie, dopóki:**
+- data szkolenia jest w przyszłości: listę można wydrukować i zeskanować wcześniej, a import zapisać od dnia szkolenia;
+- przy którymś wierszu nie wybrano „Obecny” albo „Nieobecny”;
+- osoba oznaczona jako obecna nie ma podpisu: po rozmowie z prowadzącym zmień „podpis” na „potwierdzony”;
+- numer pracownika jest pusty, nie ma go w kadrach, należy do kogoś o innym nazwisku
+  albo do osoby bez zatrudnienia w dniu szkolenia;
+- ta sama osoba jest na liście dwa razy;
+- obecność z tej listy jest już zapisana w imporcie: drugi zapis zdublowałby wpisy w kadrach.
+
+Każdy powód pokazuje się w czerwonej ramce z numerem wiersza i tym, co poprawić.
+
+**Przykład w minutę:** „Wypróbuj” → przy wierszu 19 kliknij „Obecny” → walidacja wykryje, że to ta sama
+osoba co w wierszu 5 → kliknij „Nieobecny” → „Zapisz plik importu”.
+"""
+
+
 @st.cache_resource
 def kolejka():
     # jeden ciężki obraz naraz na cały serwer: 3 zdjęcia HEIC + 3 przykłady równocześnie przekroczyły 1 GB (OOM kill)
@@ -183,10 +210,8 @@ with t2:
     if not st.session_state.get("wynik"):
         a, b = st.columns(2, gap="large")
         with b.container(border=True, key="karta_jak"):
-            st.html("""<div class="empty"><h3>Jak to działa</h3><ol>
-<li>Zrób zdjęcie całej podpisanej kartki telefonem.</li>
-<li>Wgraj je powyżej. System odczyta kod szkolenia i podpisy.</li>
-<li>Rozstrzygnij wiersze oznaczone „do decyzji” i zapisz plik importu.</li></ol></div>""")
+            st.markdown("#### Instrukcja")
+            st.markdown(INSTRUKCJA)
         with a.container(border=True, key="karta_demo"):  # pierwsza: na telefonie widać ją bez przewijania
             st.html("""<div class="empty"><h3>Nie masz zdjęcia pod ręką?</h3>
 <p class="hint">Przykład: 9 podpisów, ślad długopisu, który nie jest podpisem, i osoba dopisana ręcznie
@@ -200,6 +225,8 @@ z numerem, który już jest na liście. Oznacz ją jako obecną i zobacz, co zro
                 f'<span class="chip">{escape(szk["data"])}</span><span class="chip">{escape(szk["zaklad"])}</span>'
                 f'<span class="chip">prowadzący: {escape(szk["prowadzacy"])}</span>'
                 f'<span class="chip">kod {escape(szk["kod"])}</span></div>')
+        with st.expander("Instrukcja: co kliknąć i kiedy da się zapisać import", icon=":material/help:"):
+            st.markdown(INSTRUKCJA)
         lewa, prawa = st.columns([2, 3], gap="large")
         with lewa.container(border=True, key="karta_skan"):
             st.image(strona[:, :, ::-1], caption="Wyprostowany skan", width="stretch")
@@ -215,7 +242,7 @@ z numerem, który już jest na liście. Oznacz ją jako obecną i zobacz, co zro
                 disabled=["wiersz", "typ", "tusz_%", "uwagi"],
                 column_config={
                     "wiersz": st.column_config.NumberColumn("wiersz", help="Numer wiersza na kartce", width="small"),
-                    "osoba": st.column_config.TextColumn("osoba", help="Do importu liczy się numer pracownika, nie nazwisko"),
+                    "osoba": st.column_config.TextColumn("osoba", help="Dla dopisanych ręcznie nazwisko musi pasować do numeru w kadrach"),
                     "id": st.column_config.TextColumn("nr prac.", help="Dla dopisanych ręcznie wpisz numer z kadr"),
                     "podpis": st.column_config.SelectboxColumn(
                         options=["tak", "nie", "niepewny", "potwierdzony"],
