@@ -65,10 +65,17 @@ def kpi(etykieta, wartosc, kolor):
     return f'<div class="kpi" style="--c:{kolor}"><div class="l">{etykieta}</div><div class="v">{wartosc}</div></div>'
 
 
+def dekoduj(dane):
+    try:
+        return cv2.imdecode(np.frombuffer(dane, np.uint8), cv2.IMREAD_COLOR)
+    except cv2.error:  # ponad limit OPENCV_IO_MAX_IMAGE_PIXELS (Dockerfile) albo uszkodzony plik
+        return None
+
+
 def wczytaj(img, zrodlo):
     try:
         if img is None:
-            raise ValueError("plik nie jest obrazem albo jest uszkodzony.")
+            raise ValueError("plik nie jest obrazem, jest uszkodzony albo ma za dużo pikseli (maks. ok. 60 Mpx).")
         with st.spinner("Odczytuję skan i podpisy…"):
             st.session_state.update(zrodlo=zrodlo, wynik=listy.przetworz(img), zapisany=None)
     except (ValueError, FileNotFoundError) as e:
@@ -76,9 +83,15 @@ def wczytaj(img, zrodlo):
         st.error(f"Nie da się odczytać listy: {e}")
 
 
+def ustaw(rows, i, decyzja):
+    rows[i]["decyzja"] = decyzja  # nowe dane = nowa tabela, więc wcześniejsze edycje są już w rows
+    szk, _, strona = st.session_state["wynik"]
+    st.session_state["wynik"] = (szk, rows, strona)
+
+
 def demo():
     # shortcut: każde demo tworzy nową listę w dane/szkolenia (~50 KB), sprzątać ręcznie przy długim działaniu
-    kod = f"DEMO-{dt.datetime.now():%Y%m%d-%H%M%S}"
+    kod = f"DEMO-{dt.datetime.now():%Y%m%d-%H%M%S-%f}"  # panel publiczny: dwie osoby w tej samej sekundzie
     listy.generuj_liste(kod, "Szkolenie okresowe BHP", "2026-12-10", "Jan Testowy", "Zakład Produkcyjny 1")
     wczytaj(symuluj(kod, podpisani=[0, 1, 2, 4, 5, 7, 8, 9, 11], kropki=[3],
                     dopisani=[(18, "Marta Zielińska", "1006")]), kod)
@@ -86,7 +99,8 @@ def demo():
 
 zaklady = sorted({p["zaklad"] for p in listy.pracownicy().values()})
 st.write("")
-t1, t2 = st.tabs(["1 · Wydruk listy", "2 · Skan → sprawdzenie → import"])
+ZAKLADKI = ["1 · Wydruk listy", "2 · Skan → sprawdzenie → import"]
+t1, t2 = st.tabs(ZAKLADKI, default=ZAKLADKI[1])  # odwiedzający od razu widzi przykład
 
 with t1:
     lewa, prawa = st.columns([3, 2], gap="large")
@@ -98,7 +112,7 @@ with t1:
             dzien = a.date_input("Data", dt.date(2026, 12, 10), format="DD.MM.YYYY")
             prow = b.text_input("Prowadzący", "Jan Testowy")
             zaklad = st.selectbox("Lokalizacja", zaklady)
-            kod = st.text_input("Kod szkolenia", f"BHP-{dt.datetime.now():%Y%m%d-%H%M}",
+            kod = st.text_input("Kod szkolenia", f"BHP-{dt.datetime.now():%Y%m%d-%H%M%S}",
                                 help="Litery, cyfry, - i _. Kod trafia do kodu QR na kartce.")
             ok = st.form_submit_button("Generuj listę PDF", type="primary", width="stretch")
         if ok:
@@ -130,20 +144,21 @@ with t2:
     plik = st.file_uploader("Zdjęcie lub skan listy", type=["jpg", "jpeg", "png"],
                             key=f'skan_{st.session_state.get("nr_listy", 0)}',
                             help="Cała kartka, 4 czarne kwadraty w rogach muszą być widoczne.")
+    st.caption("Prototyp na danych testowych: nie wgrywaj zdjęć prawdziwych list z nazwiskami.")
     if plik and st.session_state.get("zrodlo") != plik.file_id:
-        wczytaj(cv2.imdecode(np.frombuffer(plik.getvalue(), np.uint8), cv2.IMREAD_COLOR), plik.file_id)
+        wczytaj(dekoduj(plik.getvalue()), plik.file_id)
 
     if not st.session_state.get("wynik"):
         a, b = st.columns(2, gap="large")
-        with a.container(border=True, key="karta_jak"):
+        with b.container(border=True, key="karta_jak"):
             st.html("""<div class="empty"><h3>Jak to działa</h3><ol>
 <li>Zrób zdjęcie całej podpisanej kartki telefonem.</li>
 <li>Wgraj je powyżej. System odczyta kod szkolenia i podpisy.</li>
 <li>Rozstrzygnij wiersze oznaczone „do decyzji” i zapisz plik importu.</li></ol></div>""")
-        with b.container(border=True, key="karta_demo"):
+        with a.container(border=True, key="karta_demo"):  # pierwsza: na telefonie widać ją bez przewijania
             st.html("""<div class="empty"><h3>Nie masz zdjęcia pod ręką?</h3>
 <p class="hint">Przykład: 9 podpisów, ślad długopisu, który nie jest podpisem, i osoba dopisana ręcznie
-z numerem, który już jest na liście.</p></div>""")
+z numerem, który już jest na liście. Oznacz ją jako obecną i zobacz, co zrobi walidacja.</p></div>""")
             if st.button("Wypróbuj na przykładowym zdjęciu", type="primary", icon=":material/play_arrow:"):
                 demo()
                 st.rerun()
@@ -158,16 +173,7 @@ z numerem, który już jest na liście.</p></div>""")
             st.image(strona[:, :, ::-1], caption="Wyprostowany skan", width="stretch")
         with prawa:
             stan = st.container()  # liczniki, błędy i zapis; wypełniane po walidacji tabeli poniżej
-            uwaga = [w for w in wiersze if w["decyzja"] == "?"]
-            if uwaga:
-                with st.container(border=True, key="karta_decyzja"):
-                    st.markdown(f"##### Wymaga Twojej decyzji ({len(uwaga)})")
-                    for w in uwaga:
-                        y = int(listy.wiersz_y(w["wiersz"] - 1) * listy.SKALA)
-                        x0, x1 = listy.KOL["lp"][0] * listy.SKALA, listy.KOL["podpis"][1] * listy.SKALA
-                        st.image(strona[y:y + listy.ROW_H * listy.SKALA, x0:x1, ::-1], width="stretch",
-                                 caption=f'Wiersz {w["wiersz"]} · {w["typ"]} · podpis: {w["podpis"]}. '
-                                         f'Sprawdź numer pracownika w tabeli i wybierz decyzję.')
+            karta = st.container()  # wiersze do sprawdzenia; też po tabeli, żeby widziały jej bieżący stan
 
         with st.container(border=True, key="karta_tabela"):
             st.markdown("##### Wszystkie wiersze")
@@ -189,9 +195,27 @@ z numerem, który już jest na liście.</p></div>""")
                     "uwagi": st.column_config.TextColumn("uwagi", width="large"),
                 })
 
-        do_importu, bledy = listy.waliduj(szk, df.fillna("").to_dict("records"))
+        rows = df.fillna("").to_dict("records")
+        do_importu, bledy = listy.waliduj(szk, rows)
         decyzje = df["decyzja"].fillna("").tolist()
         zapisany = st.session_state.get("zapisany")
+        sprawdz = [i for i, w in enumerate(rows) if w["typ"] == "dopisany ręcznie" or w["podpis"] == "niepewny"
+                   or w["decyzja"] not in ("obecny", "nieobecny")]
+        if sprawdz and not zapisany:
+            with karta.container(border=True, key="karta_decyzja"):
+                st.markdown(f"##### Do sprawdzenia przez człowieka ({len(sprawdz)})")
+                for i in sprawdz:
+                    w = rows[i]
+                    y = int(listy.wiersz_y(w["wiersz"] - 1) * listy.SKALA)
+                    x0, x1 = listy.KOL["lp"][0] * listy.SKALA, listy.KOL["podpis"][1] * listy.SKALA
+                    st.image(strona[y:y + listy.ROW_H * listy.SKALA, x0:x1, ::-1], width="stretch",
+                             caption=f'Wiersz {w["wiersz"]} · {w["typ"]} · podpis: {w["podpis"]} · '
+                                     f'nr prac. w tabeli: {w["id"] or "brak"}. Czy ta osoba była na szkoleniu?')
+                    c1, c2 = st.columns(2)
+                    for kol, d in ((c1, "obecny"), (c2, "nieobecny")):
+                        kol.button(d.capitalize(), key=f"dec_{i}_{d}", width="stretch",
+                                   type="primary" if w["decyzja"] == d else "secondary",
+                                   on_click=ustaw, args=(rows, i, d))
         # po zapisie walidacja zgłasza „już zaimportowany” dla każdej osoby, to nie jest błąd do poprawy
         stan.html('<div class="kpis">'
                   + kpi("Obecni", decyzje.count("obecny"), "#16A34A")

@@ -20,12 +20,12 @@ sudo apt install tesseract-ocr tesseract-ocr-pol poppler-utils   # OCR podpowied
 .venv/bin/streamlit run app.py        # panel w przeglądarce
 ```
 
-## Demo (3 minuty)
-1. Zakładka **1**: „Generuj listę PDF”, pokaż PDF.
-2. „Demo: zrób zdjęcie”: pobierz krzywe zdjęcie z cieniem.
-3. Zakładka **2**: wgraj zdjęcie. 9 podpisów wykrytych, kropka długopisu w wierszu 4 nie liczy się jako podpis.
-4. Wiersz 19 dopisany ręcznie „Marta Zielińska 1006”: ustaw `obecny`. Walidacja: numer 1006 to Magdalena Zielińska, która już jest na liście. **Tu łapiemy błąd, zanim trafi do kadr.**
-5. Ustaw `nieobecny`, „Zapisz plik importu”, pobierz CSV.
+## Demo (1 minuta)
+1. Panel otwiera się na zakładce **2**: „Wypróbuj na przykładowym zdjęciu” (lista wygenerowana z kadr, „sfotografowana” krzywo, z cieniem).
+2. 9 podpisów wykrytych, kropka długopisu w wierszu 4 nie liczy się jako podpis.
+3. Wiersz 19 dopisany ręcznie „Marta Zielińska 1006”: kliknij **Obecny**. Walidacja: numer 1006 to Magdalena Zielińska, która jest już w wierszu 5. **Tu łapiemy błąd, zanim trafi do kadr.**
+4. Kliknij **Nieobecny**, „Zapisz plik importu”, pobierz CSV.
+5. Zakładka **1**: własna lista PDF do druku.
 
 ## U nich (Microsoft 365, NIS2)
 Ten sam przepływ: skan na SharePoint/OneDrive → Power Automate → AI Builder lub Azure AI Document Intelligence (zaznaczenia w kratkach, OCR) → porównanie z eksportem z kadr → plik importu, a wyjątki do zatwierdzenia w Teams lub na liście SharePoint. Dane zostają w ich środowisku.

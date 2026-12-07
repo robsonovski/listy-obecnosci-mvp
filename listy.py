@@ -203,7 +203,7 @@ def przetworz(obraz_bgr):
 # ---------- 4. walidacja przed importem ----------
 def waliduj(szk, wiersze):
     """Zwraca (do_importu, bledy). Import tylko gdy bledy == []."""
-    osoby, bledy, do_importu, widziane = pracownicy(), [], [], set()
+    osoby, bledy, do_importu, widziane = pracownicy(), [], [], {}  # numer -> wiersz
     juz = zaimportowane()
     for w in wiersze:
         kto = f'Wiersz {w["wiersz"]} ({w.get("osoba") or "bez nazwiska"})'
@@ -225,11 +225,12 @@ def waliduj(szk, wiersze):
         elif not aktywny(p, szk["data"]):
             bledy.append(f"{kto}: {p['imie']} {p['nazwisko']} nie był zatrudniony w dniu szkolenia {szk['data']}.")
         elif pid in widziane:
-            bledy.append(f"{kto}: {p['imie']} {p['nazwisko']} jest na liście drugi raz.")
+            bledy.append(f"{kto}: numer {pid} to {p['imie']} {p['nazwisko']}, a ta osoba jest już obecna "
+                         f"w wierszu {widziane[pid]} (na liście drugi raz).")
         elif (szk["kod"], pid) in juz:
             bledy.append(f"{kto}: {p['imie']} {p['nazwisko']} już zaimportowany dla tego szkolenia.")
         else:
-            widziane.add(pid)
+            widziane[pid] = w["wiersz"]
             do_importu.append({"id_pracownika": pid, "nazwisko": p["nazwisko"], "imie": p["imie"],
                                "kod_szkolenia": szk["kod"], "nazwa_szkolenia": szk["nazwa"],
                                "data_szkolenia": szk["data"], "prowadzacy": szk["prowadzacy"]})
