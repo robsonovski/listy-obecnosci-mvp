@@ -7,8 +7,8 @@ gatherUsageStats = false
 
 [theme]
 base = "light"
-primaryColor = "#1D4ED8"   # niebieski, kontrast z białym tekstem 6,7:1 (WCAG AA)
-backgroundColor = "#FFFFFF"
+primaryColor = "#1E3A8A"   # granat, kontrast z białym tekstem 10,4:1 (WCAG AAA)
+backgroundColor = "#EAEFF6"  # chłodny „blat”, karty zostają białe
 secondaryBackgroundColor = "#F1F5F9"
 textColor = "#0F172A"
 
