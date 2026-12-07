@@ -1,0 +1,2 @@
+[server]
+address = "localhost"  # dane osobowe: tylko ten komputer, bez sieci lokalnej

@@ -1,0 +1,96 @@
+"""Samokontrola: .venv/bin/python test_listy.py  (dane testowe, nic nie trafia do wyniki/)."""
+import tempfile
+from pathlib import Path
+
+import numpy as np
+
+import listy
+from symuluj_skan import symuluj
+
+KOD = "TEST-2026-12-10"
+for f in listy.SZKOLENIA.glob(f"{KOD}.*"):  # pozostałość po przerwanym teście
+    f.unlink()
+listy.generuj_liste(KOD, "Test", "2026-12-10", "Prowadzący Testowy", "Zakład Produkcyjny 1")
+
+# 1. Podpisy: 5 losowych „zdjęć”, zawsze dokładnie te same wiersze co narysowane.
+for seed in range(5):
+    rng = np.random.default_rng(seed)
+    podp = sorted(rng.choice(17, size=8, replace=False).tolist())
+    reszta = [i for i in range(17) if i not in podp]
+    szk, w, _ = listy.przetworz(symuluj(KOD, podp, kropki=reszta[:2], seed=seed))
+    wykryte = [r["wiersz"] - 1 for r in w if r["podpis"] == "tak"]
+    assert wykryte == podp, (seed, wykryte, podp)
+    assert not [r for r in w if r["podpis"] == "niepewny"], seed  # kropka długopisu to nie podpis
+    tak = [r["tusz_%"] for r in w if r["podpis"] == "tak"]
+    nie = [r["tusz_%"] for r in w if r["podpis"] == "nie"]
+    print(f"seed {seed}: podpisy {min(tak):.2f}–{max(tak):.2f}% tuszu, puste ≤ {max(nie):.2f}%")
+
+# 2. Dopisany ręcznie: zawsze do decyzji człowieka.
+szk, w, _ = listy.przetworz(symuluj(KOD, [0], dopisani=[(18, "Jan Obcy", "1025")]))
+dop = [r for r in w if r["typ"] == "dopisany ręcznie"]
+assert len(dop) == 1 and dop[0]["decyzja"] == "?", dop
+
+# 3. Walidacja: niezdecydowane, nieznany nr, zwolniony, duplikat, bez podpisu, już zaimportowany.
+def r(nr, decyzja="obecny", podpis="tak", wiersz=1, typ="dopisany ręcznie"):
+    return {"wiersz": wiersz, "osoba": nr, "id": nr, "decyzja": decyzja, "podpis": podpis, "typ": typ}
+
+with tempfile.TemporaryDirectory() as t:
+    listy.REJESTR = Path(t) / "rejestr.csv"
+    _, b = listy.waliduj(szk, [r("1001", decyzja="?")]); assert "nie wiadomo" in b[0]
+    _, b = listy.waliduj(szk, [r("1001", decyzja="")]); assert "nie wiadomo" in b[0]   # wyczyszczona komórka
+    _, b = listy.waliduj(szk, [r("1001", podpis="")]); assert "bez podpisu" in b[0]
+    _, b = listy.waliduj(szk, [r("1018", wiersz=1, typ="z wydruku")]); assert "zmieniony" in b[0]
+    imp, b = listy.waliduj(szk, [r(szk["osoby"][0], wiersz=1, typ="z wydruku")]); assert b == [] and len(imp) == 1
+    _, b = listy.waliduj(szk, [r("9999")]); assert "nie istnieje" in b[0]
+    _, b = listy.waliduj(szk, [r("1005")]); assert "nie był zatrudniony" in b[0]
+    _, b = listy.waliduj(szk, [r("1001"), r("1001", wiersz=2)]); assert "drugi raz" in b[0]
+    _, b = listy.waliduj(szk, [r("1001", podpis="nie")]); assert "bez podpisu" in b[0]
+    imp, b = listy.waliduj(szk, [r("1001"), r("1002", decyzja="nieobecny", podpis="nie")])
+    assert b == [] and [x["id_pracownika"] for x in imp] == ["1001"]
+    listy.WYNIKI = Path(t)
+    a = listy.zapisz_import(szk, imp)
+    _, b = listy.waliduj(szk, [r("1001")]); assert "już zaimportowany" in b[0]
+    try:
+        listy.zapisz_import(szk, imp); raise AssertionError("podwójny import przeszedł")
+    except ValueError as e:
+        assert "Już zaimportowani" in str(e)
+    import time; time.sleep(1.1)
+    b2 = listy.zapisz_import(szk, [{**imp[0], "id_pracownika": "1002"}])
+    assert a != b2 and a.exists()  # drugi import nie nadpisał pierwszego
+
+# 3b. Wejście: kod, ponowne generowanie, formuły, złe daty w eksporcie kadr, osoba usunięta z kadr.
+for zly in ["../../etc/x", "a b", ""]:
+    try:
+        listy.generuj_liste(zly, "T", "2026-12-10", "P", "Zakład Produkcyjny 1"); raise AssertionError(zly)
+    except ValueError as e:
+        assert "Kod szkolenia" in str(e)
+for args in [(KOD, "T", "2026-12-10", "P"), ("NOWY-1", "=HYPERLINK(1)", "2026-12-10", "P")]:
+    try:
+        listy.generuj_liste(*args, "Zakład Produkcyjny 1"); raise AssertionError(args)
+    except ValueError as e:
+        assert "już istnieje" in str(e) or "formuły" in str(e)
+assert not (listy.SZKOLENIA / "NOWY-1.json").exists()
+stare = listy.pracownicy
+listy.pracownicy = lambda: {k: v for k, v in stare().items() if k != szk["osoby"][0]}
+_, w, _ = listy.przetworz(symuluj(KOD, [0]))
+assert w[0]["osoba"] == "(brak w kadrach)"
+_, b = listy.waliduj(szk, w[:1]); assert "nie istnieje" in b[0]
+listy.pracownicy = stare
+with tempfile.TemporaryDirectory() as t:
+    listy.DANE = Path(t)
+    (Path(t) / "pracownicy.csv").write_text("id;imie;nazwisko;zaklad;data_zatrudnienia;data_zwolnienia\n"
+                                            "1;A;B;Z;01.03.2020;\n", encoding="utf-8")
+    try:
+        listy.pracownicy(); raise AssertionError("zła data przeszła")
+    except ValueError as e:
+        assert "RRRR-MM-DD" in str(e)
+
+# 4. Zdjęcie bez całej kartki -> czytelny komunikat.
+try:
+    listy.przetworz(np.full((800, 600, 3), 200, np.uint8)); raise AssertionError("brak błędu")
+except ValueError as e:
+    assert "rogów kartki" in str(e)
+
+for f in listy.SZKOLENIA.glob(f"{KOD}.*"):
+    f.unlink()
+print("OK")

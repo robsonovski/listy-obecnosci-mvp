@@ -1,0 +1,37 @@
+# Listy obecności ze szkoleń → import do kadr (MVP)
+
+Prototyp na **danych testowych**. Problem: papierowe listy obecności, ręczne przepisywanie, błędy przy imporcie do systemu kadrowego.
+
+**Pomysł:** nie czytamy pisma odręcznego. Lista jest drukowana z danych kadrowych (nazwisko + numer pracownika + kod QR szkolenia), uczestnik tylko się podpisuje. Skan sprawdza, **czy w kratce jest podpis**. Pismo odręczne zostaje tylko dla osób dopisanych, a te zawsze zatwierdza człowiek. Nic nie idzie do importu bez walidacji.
+
+## Przepływ
+1. **Wydruk**: PDF z listą aktywnych pracowników lokalizacji, 4 znaczniki w rogach, QR z kodem szkolenia.
+2. **Skan / zdjęcie telefonem**: znaczniki prostują krzywe zdjęcie, QR mówi, które to szkolenie.
+3. **Podpisy**: udział tuszu w kratce daje `tak` / `nie` / `niepewny`.
+4. **Dopisani ręcznie**: OCR (tesseract) daje tylko podpowiedź, numer wpisuje człowiek.
+5. **Walidacja przed importem**: czy numer istnieje, czy osoba była zatrudniona w dniu szkolenia, duplikaty na liście, czy już zaimportowano, „obecny bez podpisu”.
+6. **Wynik**: CSV do importu + archiwum skanu + rejestr importów (ochrona przed podwójnym importem).
+
+## Uruchomienie (Linux)
+```bash
+python3 -m venv .venv && .venv/bin/pip install opencv-python-headless streamlit reportlab qrcode pillow numpy pandas
+sudo apt install tesseract-ocr tesseract-ocr-pol poppler-utils   # OCR podpowiedzi + symulator skanu
+.venv/bin/python test_listy.py        # samokontrola
+.venv/bin/streamlit run app.py        # panel w przeglądarce
+```
+
+## Demo (3 minuty)
+1. Zakładka **1**: „Generuj listę PDF”, pokaż PDF.
+2. „Demo: zrób zdjęcie”: pobierz krzywe zdjęcie z cieniem.
+3. Zakładka **2**: wgraj zdjęcie. 9 podpisów wykrytych, kropka długopisu w wierszu 4 nie liczy się jako podpis.
+4. Wiersz 19 dopisany ręcznie „Marta Zielińska 1006”: ustaw `obecny`. Walidacja: numer 1006 to Magdalena Zielińska, która już jest na liście. **Tu łapiemy błąd, zanim trafi do kadr.**
+5. Ustaw `nieobecny`, „Zapisz plik importu”, pobierz CSV.
+
+## U nich (Microsoft 365, NIS2)
+Ten sam przepływ: skan na SharePoint/OneDrive → Power Automate → AI Builder lub Azure AI Document Intelligence (zaznaczenia w kratkach, OCR) → porównanie z eksportem z kadr → plik importu, a wyjątki do zatwierdzenia w Teams lub na liście SharePoint. Dane zostają w ich środowisku.
+
+## Ograniczenia / do potwierdzenia
+- Format pliku importu szkoleń do systemu kadrowego: kolumny w CSV są robocze.
+- Jedna strona na szkolenie (maks. 18 osób + 4 puste wiersze).
+- Progi tuszu skalibrowane na symulowanych podpisach; prawdziwe, krótkie parafki trzeba sprawdzić na kilku realnych skanach.
+- OCR pisma odręcznego jest słaby, dlatego tylko podpowiada.
