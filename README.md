@@ -32,7 +32,7 @@ Ten sam przepływ: skan na SharePoint/OneDrive → Power Automate → AI Builder
 
 ## Ograniczenia / do potwierdzenia
 - Format pliku importu szkoleń do systemu kadrowego: kolumny w CSV są robocze.
-- Jedna strona na szkolenie (maks. 18 osób + 4 puste wiersze).
+- Jedna strona na szkolenie (maks. 18 osób + 3 puste wiersze).
 - Progi tuszu skalibrowane na symulowanych podpisach; prawdziwe, krótkie parafki trzeba sprawdzić na kilku realnych skanach.
 - OCR pisma odręcznego jest słaby, dlatego tylko podpowiada.
 

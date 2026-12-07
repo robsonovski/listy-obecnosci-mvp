@@ -20,7 +20,9 @@ REJESTR = WYNIKI / "zaimportowane.csv"  # co już poszło do importu (ochrona pr
 W, H = 595.28, 841.89
 M, MARKER = 24, 36                     # margines i bok znacznika ArUco
 QR_X, QR_Y, QR = W - 150, 66, 84
-TAB_Y, ROW_H, N_WIERSZY, PUSTE = 195, 26, 22, 4
+# 21 wierszy: przy 22 dół tabeli (787 pt) wchodził w dolne znaczniki (od 781,9 pt), linie zlewały się z ich ramką
+# i detektor ich nie widział. Położenie wierszy bez zmian, więc stare wydruki dalej się czytają.
+TAB_Y, ROW_H, N_WIERSZY, PUSTE = 195, 26, 21, 3
 KOL = {"lp": (40, 70), "nazwisko": (70, 290), "id": (290, 370), "podpis": (370, 555)}
 SKALA = 2                              # px na punkt po wyprostowaniu skanu
 PROG_BRAK, PROG_PODPIS = 0.006, 0.02   # udział tuszu w kratce (skalibrowane w test_listy.py)
@@ -120,8 +122,13 @@ def generuj_liste(kod, nazwa, dzien, prowadzacy, zaklad):
 def wyprostuj(obraz_bgr):
     """Znajduje 4 znaczniki w rogach i prostuje zdjęcie do układu strony."""
     szary = cv2.cvtColor(obraz_bgr, cv2.COLOR_BGR2GRAY)
-    rogi, ids, _ = cv2.aruco.ArucoDetector(ARUCO).detectMarkers(szary)
-    znalezione = {} if ids is None else {int(i): r[0] for i, r in zip(ids.ravel(), rogi)}
+    znalezione = {}
+    # druga próba z wyrównanym kontrastem: cień albo linia dotykająca znacznika (stare wydruki z 22 wierszami)
+    for obraz in (szary, cv2.createCLAHE(2.0, (8, 8)).apply(szary)):
+        rogi, ids, _ = cv2.aruco.ArucoDetector(ARUCO).detectMarkers(obraz)
+        znalezione = {**({} if ids is None else {int(i): r[0] for i, r in zip(ids.ravel(), rogi)}), **znalezione}
+        if all(i in znalezione for i in range(4)):
+            break
     if not all(i in znalezione for i in range(4)):
         brak = [i for i in range(4) if i not in znalezione]
         raise ValueError(f"Nie widać rogów kartki (brak znaczników {brak}). Zrób zdjęcie całej strony.")

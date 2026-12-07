@@ -114,7 +114,8 @@ def demo():
                     dopisani=[(18, "Marta Zielińska", "1006")]), kod)
 
 
-zaklady = sorted({p["zaklad"] for p in listy.pracownicy().values()})
+kadry = listy.pracownicy()
+zaklady = sorted({p["zaklad"] for p in kadry.values()})
 st.write("")
 ZAKLADKI = ["1 · Wydruk listy", "2 · Skan → sprawdzenie → import"]
 t1, t2 = st.tabs(ZAKLADKI, default=ZAKLADKI[1])  # odwiedzający od razu widzi przykład
@@ -228,6 +229,9 @@ z numerem, który już jest na liście. Oznacz ją jako obecną i zobacz, co zro
                     st.image(strona[y:y + listy.ROW_H * listy.SKALA, x0:x1, ::-1], width="stretch",
                              caption=f'Wiersz {w["wiersz"]} · {w["typ"]} · podpis: {w["podpis"]} · '
                                      f'nr prac. w tabeli: {w["id"] or "brak"}'
+                                     # numer z kartki może należeć do kogoś innego: człowiek porównuje z wycinkiem
+                                     + (f' = w kadrach {kadry[w["id"]]["imie"]} {kadry[w["id"]]["nazwisko"]}, '
+                                        f'{kadry[w["id"]]["zaklad"]}' if w["id"] in kadry else "")
                                      + (f' · {w["uwagi"]}' if w["uwagi"] else "")
                                      + '. Czy ta osoba była na szkoleniu? Numer pracownika wpisz w tabeli poniżej.')
                     c1, c2 = st.columns(2)

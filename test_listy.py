@@ -106,6 +106,9 @@ except ValueError as e:
 finally:
     (listy.SZKOLENIA / f"{KOD}.bak").rename(listy.SZKOLENIA / f"{KOD}.json")
 
+# 3d. Układ: między tabelą a dolnymi znacznikami musi zostać biały margines, inaczej linie zlewają się ze znacznikiem.
+assert listy.wiersz_y(listy.N_WIERSZY) <= listy.H - listy.M - listy.MARKER - 15, listy.wiersz_y(listy.N_WIERSZY)
+
 # 4. Zdjęcie bez całej kartki -> czytelny komunikat.
 try:
     listy.przetworz(np.full((800, 600, 3), 200, np.uint8)); raise AssertionError("brak błędu")
