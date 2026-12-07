@@ -42,7 +42,7 @@ with tempfile.TemporaryDirectory() as t:
     _, b = listy.waliduj(szk, [r("1018", wiersz=1, typ="z wydruku")]); assert "zmieniony" in b[0]
     imp, b = listy.waliduj(szk, [r(szk["osoby"][0], wiersz=1, typ="z wydruku")]); assert b == [] and len(imp) == 1
     _, b = listy.waliduj(szk, [r("9999")]); assert "nie istnieje" in b[0]
-    _, b = listy.waliduj(szk, [r("1005")]); assert "nie był zatrudniony" in b[0]
+    _, b = listy.waliduj(szk, [r("1005")]); assert "nie ma aktywnego zatrudnienia" in b[0]
     _, b = listy.waliduj(szk, [r("1001"), r("1001", wiersz=2)]); assert "drugi raz" in b[0]
     _, b = listy.waliduj(szk, [r("1001", podpis="nie")]); assert "bez podpisu" in b[0]
     imp, b = listy.waliduj(szk, [r("1001"), r("1002", decyzja="nieobecny", podpis="nie")])
@@ -55,7 +55,7 @@ with tempfile.TemporaryDirectory() as t:
     assert len(prot) == 4 and ";nieobecny;" in prot[2], prot  # nieobecni są w protokole
     assert ";'=HYPERLINK(1);" in prot[3], prot[3]  # bez formuł z ręcznie wpisanych komórek
     assert "1002" not in a.read_text(encoding="utf-8-sig")  # ale nie w imporcie
-    _, b = listy.waliduj(szk, [r("1001")]); assert "już zaimportowany" in b[0]
+    _, b = listy.waliduj(szk, [r("1001")]); assert "już w imporcie" in b[0] and len(b) == 1
     try:
         listy.zapisz_import(szk, imp); raise AssertionError("podwójny import przeszedł")
     except ValueError as e:
@@ -63,6 +63,11 @@ with tempfile.TemporaryDirectory() as t:
     import time; time.sleep(1.1)
     b2 = listy.zapisz_import(szk, [{**imp[0], "id_pracownika": "1002"}])
     assert a != b2 and a.exists()  # drugi import nie nadpisał pierwszego
+
+# 3a. Podpowiedzi z kadr dla pisma drukowanymi literami (OCR zwraca WIELKIE litery, kadry „Jan Kowalski”).
+kadry = listy.pracownicy()
+assert listy.sugestie("MAGDALENA ZIELINSKA", kadry)[0] == "1006 Magdalena Zielińska"
+assert listy.sugestie("ZBIGNIEW UL R BU", kadry) == [] and listy.sugestie("", kadry) == []
 
 # 3b. Wejście: kod, ponowne generowanie, formuły, złe daty w eksporcie kadr, osoba usunięta z kadr.
 for zly in ["../../etc/x", "a b", ""]:

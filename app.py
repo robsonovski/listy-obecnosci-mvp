@@ -227,7 +227,9 @@ z numerem, który już jest na liście. Oznacz ją jako obecną i zobacz, co zro
                     x0, x1 = listy.KOL["lp"][0] * listy.SKALA, listy.KOL["podpis"][1] * listy.SKALA
                     st.image(strona[y:y + listy.ROW_H * listy.SKALA, x0:x1, ::-1], width="stretch",
                              caption=f'Wiersz {w["wiersz"]} · {w["typ"]} · podpis: {w["podpis"]} · '
-                                     f'nr prac. w tabeli: {w["id"] or "brak"}. Czy ta osoba była na szkoleniu?')
+                                     f'nr prac. w tabeli: {w["id"] or "brak"}'
+                                     + (f' · {w["uwagi"]}' if w["uwagi"] else "")
+                                     + '. Czy ta osoba była na szkoleniu? Numer pracownika wpisz w tabeli poniżej.')
                     c1, c2 = st.columns(2)
                     for kol, d in ((c1, "obecny"), (c2, "nieobecny")):
                         kol.button(d.capitalize(), key=f"dec_{i}_{d}", width="stretch",

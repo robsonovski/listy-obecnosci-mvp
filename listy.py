@@ -163,9 +163,11 @@ def ocr(wycinek, cyfry=False):
 
 
 def sugestie(tekst, osoby, n=3):
-    nazwy = {f'{p["imie"]} {p["nazwisko"]}': i for i, p in osoby.items()}
-    trafione = difflib.get_close_matches(tekst, nazwy, n=n, cutoff=0.4) if tekst else []
-    return [f"{nazwy[t]} {t}" for t in trafione]
+    # kartka prosi o drukowane litery, kadry mają „Jan Kowalski”: porównujemy bez wielkości liter.
+    # 0,6: prawdziwe trafienia z OCR mają 0,95-1,0, przypadkowe imiona 0,4-0,5 (zmierzone na danych testowych)
+    nazwy = {f'{p["imie"]} {p["nazwisko"]}'.lower(): (i, f'{p["imie"]} {p["nazwisko"]}') for i, p in osoby.items()}
+    trafione = difflib.get_close_matches(tekst.lower(), nazwy, n=n, cutoff=0.6) if tekst else []
+    return [" ".join(nazwy[t]) for t in trafione]
 
 
 # ---------- 3. odczyt skanu ----------
@@ -207,7 +209,7 @@ def przetworz(obraz_bgr):
 # ---------- 4. walidacja przed importem ----------
 def waliduj(szk, wiersze):
     """Zwraca (do_importu, bledy). Import tylko gdy bledy == []."""
-    osoby, bledy, do_importu, widziane = pracownicy(), [], [], {}  # numer -> wiersz
+    osoby, bledy, do_importu, widziane, juz_wiersze = pracownicy(), [], [], {}, []  # widziane: numer -> wiersz
     if date.fromisoformat(szk["data"]) > date.today():
         bledy.append(f"Szkolenie ma datę {szk['data']}, czyli jeszcze się nie odbyło. "
                      "Obecność można zaimportować dopiero po szkoleniu.")
@@ -230,17 +232,20 @@ def waliduj(szk, wiersze):
         elif not p:
             bledy.append(f"{kto}: numer pracownika „{pid}” nie istnieje w kadrach.")
         elif not aktywny(p, szk["data"]):
-            bledy.append(f"{kto}: {p['imie']} {p['nazwisko']} nie był zatrudniony w dniu szkolenia {szk['data']}.")
+            bledy.append(f"{kto}: {p['imie']} {p['nazwisko']} nie ma aktywnego zatrudnienia w dniu szkolenia {szk['data']}.")
         elif pid in widziane:
             bledy.append(f"{kto}: numer {pid} to {p['imie']} {p['nazwisko']}, a ta osoba jest już obecna "
                          f"w wierszu {widziane[pid]} (na liście drugi raz).")
         elif (szk["kod"], pid) in juz:
-            bledy.append(f"{kto}: {p['imie']} {p['nazwisko']} już zaimportowany dla tego szkolenia.")
+            juz_wiersze.append(w["wiersz"])  # jedna zbiorcza linia zamiast kilkunastu takich samych
         else:
             widziane[pid] = w["wiersz"]
             do_importu.append({"id_pracownika": pid, "nazwisko": p["nazwisko"], "imie": p["imie"],
                                "kod_szkolenia": szk["kod"], "nazwa_szkolenia": szk["nazwa"],
                                "data_szkolenia": szk["data"], "prowadzacy": szk["prowadzacy"]})
+    if juz_wiersze:
+        bledy.append(f"Wiersze {', '.join(map(str, juz_wiersze))}: te osoby są już w imporcie szkolenia {szk['kod']} "
+                     f"({len(juz_wiersze)}). Lista była już zapisana, drugi import zdublowałby wpisy w kadrach.")
     return do_importu, bledy
 
 
